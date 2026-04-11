@@ -1,5 +1,10 @@
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { resolveMcpMetadata } from './extend-zod.js';
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.compileSchema = compileSchema;
+exports.compileInputSchema = compileInputSchema;
+exports.compileOutputSchema = compileOutputSchema;
+const zod_to_json_schema_1 = require("zod-to-json-schema");
+const extend_zod_js_1 = require("./extend-zod.js");
 /**
  * Build a map of JSON Schema paths to their MCP auth metadata
  * by walking the Zod schema tree.
@@ -11,7 +16,7 @@ function buildPermissionMap(schema, path = '') {
         case 'ZodObject': {
             const shape = typeof def.shape === 'function' ? def.shape() : def.shape;
             for (const [key, fieldSchema] of Object.entries(shape)) {
-                const meta = resolveMcpMetadata(fieldSchema);
+                const meta = (0, extend_zod_js_1.resolveMcpMetadata)(fieldSchema);
                 const fieldPath = path ? `${path}.${key}` : key;
                 if (meta) {
                     map.set(fieldPath, { metadata: meta });
@@ -25,7 +30,7 @@ function buildPermissionMap(schema, path = '') {
         case 'ZodDiscriminatedUnion': {
             const options = def.options;
             for (let i = 0; i < options.length; i++) {
-                const meta = resolveMcpMetadata(options[i]);
+                const meta = (0, extend_zod_js_1.resolveMcpMetadata)(options[i]);
                 const variantPath = `${path}__variant_${i}`;
                 if (meta) {
                     map.set(variantPath, { metadata: meta, variantIndex: i });
@@ -41,7 +46,7 @@ function buildPermissionMap(schema, path = '') {
         }
         case 'ZodOptional':
         case 'ZodNullable': {
-            const meta = resolveMcpMetadata(schema);
+            const meta = (0, extend_zod_js_1.resolveMcpMetadata)(schema);
             if (meta && path) {
                 map.set(path, { metadata: meta });
             }
@@ -177,11 +182,13 @@ function pruneUnionVariants(jsonSchema, permissionMap, ctx, path) {
  * This is the core of schema-level authorization discrimination:
  * different users get different JSON Schemas from the same Zod definition.
  */
-export function compileSchema(schema, ctx) {
+function compileSchema(schema, ctx) {
     // Phase 1: Build permission map from Zod tree
     const permissionMap = buildPermissionMap(schema);
     // Phase 2: Convert to JSON Schema via zod-to-json-schema
-    const jsonSchema = zodToJsonSchema(schema, {
+    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+    // @ts-ignore — CJS build hits TS2589 (excessive type depth) on this generic
+    const jsonSchema = (0, zod_to_json_schema_1.zodToJsonSchema)(schema, {
         target: 'jsonSchema7',
         $refStrategy: 'none',
     });
@@ -200,7 +207,7 @@ export function compileSchema(schema, ctx) {
  * Compile input schema — ensures result is an object schema
  * suitable for MCP tool inputSchema.
  */
-export function compileInputSchema(schema, ctx) {
+function compileInputSchema(schema, ctx) {
     const result = compileSchema(schema, ctx);
     if (!result.type) {
         result.type = 'object';
@@ -210,7 +217,7 @@ export function compileInputSchema(schema, ctx) {
 /**
  * Compile output schema, if provided.
  */
-export function compileOutputSchema(schema, ctx) {
+function compileOutputSchema(schema, ctx) {
     if (!schema)
         return undefined;
     return compileSchema(schema, ctx);

@@ -253,10 +253,12 @@ export function compileSchema(
   const permissionMap = buildPermissionMap(schema);
 
   // Phase 2: Convert to JSON Schema via zod-to-json-schema
-  const jsonSchema = zodToJsonSchema(schema, {
+  // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+  // @ts-ignore — CJS build hits TS2589 (excessive type depth) on this generic
+  const jsonSchema: JsonSchema = zodToJsonSchema(schema, {
     target: 'jsonSchema7',
     $refStrategy: 'none',
-  }) as JsonSchema;
+  });
 
   // Remove $schema wrapper — MCP expects bare schema
   delete jsonSchema.$schema;
